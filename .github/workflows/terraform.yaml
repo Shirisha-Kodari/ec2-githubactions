@@ -16,7 +16,7 @@ jobs:
   terraform:
     name: Create EC2 using Terraform
     runs-on: ubuntu-latest
-    environment: main
+    environment: DEV
 
     steps:
       - name: Checkout repository
