@@ -1,4 +1,3 @@
-
 name: Terraform EC2 Deployment
 
 on:
@@ -19,9 +18,11 @@ jobs:
     environment: DEV
 
     steps:
+      # 1. Checkout repository
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # 2. Debug OIDC Claims
       - name: Debug OIDC Claims
         shell: bash
         run: |
@@ -38,13 +39,17 @@ jobs:
           export OIDC_TOKEN
 
           python3 - <<'PY'
-          import os, json, base64
+          import os
+          import json
+          import base64
 
           token = os.environ["OIDC_TOKEN"]
           payload = token.split(".")[1]
           payload += "=" * (-len(payload) % 4)
 
-          claims = json.loads(base64.urlsafe_b64decode(payload))
+          claims = json.loads(
+              base64.urlsafe_b64decode(payload)
+          )
 
           for key in [
               "sub",
@@ -58,33 +63,40 @@ jobs:
               print(f"{key}: {claims.get(key)}")
           PY
 
+      # 3. Configure AWS credentials using OIDC
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: us-east-1
 
+      # 4. Verify AWS Authentication
       - name: Verify AWS Authentication
         run: aws sts get-caller-identity
 
+      # 5. Setup Terraform
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
 
-      
+      # 6. Terraform Format
       - name: Terraform Format
         working-directory: ec2
         run: terraform fmt -check -recursive
 
+      # 7. Terraform Init
       - name: Terraform Init
         working-directory: ec2
         run: terraform init
 
+      # 8. Terraform Validate
       - name: Terraform Validate
         working-directory: ec2
         run: terraform validate
 
+      # 9. Debug Terraform Directory
       - name: Debug Terraform Directory
         working-directory: ec2
+        shell: bash
         run: |
           echo "Current directory:"
           pwd
@@ -93,13 +105,14 @@ jobs:
           ls -la
 
           echo "Terraform files:"
-          find . -name "*.tf
+          find . -name "*.tf"
 
+      # 10. Terraform Plan
       - name: Terraform Plan
         working-directory: ec2
         run: terraform plan -out=tfplan
 
+      # 11. Terraform Apply
       - name: Terraform Apply
         working-directory: ec2
         run: terraform apply -auto-approve tfplan
-
